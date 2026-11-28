@@ -183,15 +183,24 @@ function renderResumo(c, d) {
   tips.push(`<b>${pct(c.superfluo / c.total, 0)}</b> desta compra (${brl(c.superfluo)}) foi em ${d.superfluos.join(', ').toLowerCase()}. Média de todas as compras: ${pct(mediaSup, 0)}.`);
   if (d.teto && c.superfluo > d.teto) tips.push(`Passou do teto de supérfluos (${brl(d.teto)}) em <b class="bad">${brl(c.superfluo - d.teto)}</b>.`);
   if (c.cesta) tips.push(`Os <b>${c.cesta.n}</b> produtos que você repetiu da compra anterior${d.multi ? ' no mesmo mercado' : ''} custaram <b class="${cls(c.cesta.var)}">${spct(c.cesta.var)}</b> (${brl(c.cesta.antes)} → ${brl(c.cesta.depois)} na mesma quantidade).`);
-  if (subiram.length) tips.push(`Subiram de preço: ${subiram.slice(0, 4).map(x => `<b>${esc(x.nome)}</b> ${spct(x.var, 0)}`).join(', ')}${subiram.length > 4 ? ` e mais ${subiram.length - 4}` : ''}. Custo extra nesta compra: <b>${brl(pesoSubida)}</b>.`);
   if (cairam.length) tips.push(`Ficaram mais baratos: ${cairam.map(x => `${esc(x.nome)} ${spct(x.var, 0)}`).join(', ')}.`);
+  const un = x => x.un === 'KG' ? '/kg' : '';
+  const maisCaro = !ant ? '' : `
+  <section class="card">
+    <h2>Mais caro que na compra passada <small>${subiram.length ? `${subiram.length} itens · +${brl(pesoSubida)}` : ''}</small></h2>
+    ${subiram.length ? `<div class="list">${subiram.map(x => `
+      <div class="row">
+        <div class="row-main"><span class="row-title">${esc(x.nome)}</span><span class="row-sub"><span>era ${brl(x.antes)}${un(x)} → agora ${brl(x.unit)}${un(x)}</span><span class="badge bad">${spct(x.var, 0)}</span></span></div>
+        <div class="row-side"><span class="row-val">+${brl((x.unit - x.antes) * x.qtd)}</span></div>
+      </div>`).join('')}</div>` : `<p class="empty">Nada repetido ficou mais caro${repetidos.length ? ` (${repetidos.length} itens repetidos)` : ''}.</p>`}
+  </section>`;
   return `
   <section class="card">
     <div class="hero-label">Compra de ${fmtDate(c.data)}</div>
     <div class="hero-value">${brl(c.total)}</div>
     <div class="hero-sub">${c.itens.length} linhas na nota · ${esc(c.loja)}</div>
     ${ant ? `<div class="hero-sub" style="margin-top:6px">Compra anterior${d.multi ? ` (${esc(lojaCurta(ant.loja))})` : ''} <b>${brl(ant.total)}</b> · diferença <b class="${cls(c.total - ant.total)}">${c.total >= ant.total ? '+' : ''}${brl(c.total - ant.total)}</b></div>` : ''}
-  </section>
+  </section>${maisCaro}
   <section class="kpis">
     ${tile('Supérfluos', brl(c.superfluo), d.teto ? `teto ${brl(d.teto)} · ${c.superfluo > d.teto ? `passou ${brl(c.superfluo - d.teto)}` : 'dentro'}` : `${pct(c.superfluo / c.total, 0)} da compra`, (d.teto ? c.superfluo > d.teto : c.superfluo / c.total > mediaSup + 0.02) ? 'neg' : 'pos')}
     ${tile('Essencial', brl(c.total - c.superfluo), `${pct(1 - c.superfluo / c.total, 0)} da compra`)}
