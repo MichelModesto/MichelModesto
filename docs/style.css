@@ -241,12 +241,12 @@ button { font: inherit; color: inherit; }
   -webkit-backdrop-filter: saturate(160%) blur(14px);
   border-top: 1px solid var(--border);
 }
-.tabbar button {
-  flex: 1; max-width: 120px; border: 0; background: transparent; color: var(--muted);
+.tabbar button, .tabbar a {
+  text-decoration: none; flex: 1; max-width: 120px; border: 0; background: transparent; color: var(--muted);
   display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; cursor: pointer;
   font-size: 11px; font-weight: 600; border-radius: 12px;
 }
-.tabbar button svg { width: 22px; height: 22px; }
+.tabbar button svg, .tabbar a svg { width: 22px; height: 22px; }
 .tabbar button.active { color: var(--accent); }
 
 /* complementos */
@@ -318,8 +318,8 @@ h1, h2, h3, .brand-title, .hero-value, .tile-value, .row-val, .bar-val, .total-r
   .topbar { position: fixed; top: 0; left: 0; right: 0; height: 62px; margin: 0; padding: 0 28px; border-bottom: 1px solid var(--line); background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 7; }
   .brand-title { font-size: 19px; } .brand-sub { font-size: 11px; }
   .tabbar { top: 0; bottom: auto; left: 240px; right: 90px; height: 62px; justify-content: flex-start; align-items: center; gap: 4px; padding: 0; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 8; }
-  .tabbar button { flex: 0 0 auto; max-width: none; flex-direction: row; gap: 8px; padding: 9px 13px; font-size: 14px; font-weight: 400; border-radius: 8px; color: var(--text-2); }
-  .tabbar button svg { width: 18px; height: 18px; }
+  .tabbar button, .tabbar a { flex: 0 0 auto; max-width: none; flex-direction: row; gap: 8px; padding: 9px 13px; font-size: 14px; font-weight: 400; border-radius: 8px; color: var(--text-2); }
+  .tabbar button svg, .tabbar a svg { width: 18px; height: 18px; }
   .tabbar button.active { background: var(--surface-2); color: var(--accent); font-weight: 500; }
   .months { padding: 4px 0 16px; }
   .view { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
