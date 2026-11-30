@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0F0D13">
+<title>Acervo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 20Q8 5 16 5t8 15Z' fill='%238A5CFF'/%3E%3Cpath d='M10 20q-1 5-4 6M14 21q0 5-2 7M18 21q0 5 2 7M22 20q1 5 4 6' stroke='%238A5CFF' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#0F0D13; --surface:#17141D; --line:#2E2838; --ink:#ECE8F4; --muted:#ABA3BB; --accent:#8A5CFF; --accent-ink:#0F0D13; --soft:#E3D9FF; --err:#FF9C9C; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); font:16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
+  .lock { min-height:100%; display:grid; place-items:center; padding:24px 16px; }
+  .card { width:100%; max-width:360px; }
+  .mark { width:72px; height:72px; display:block; margin:0 0 32px -6px; }
+  h1 { font-size:32px; line-height:1.05; letter-spacing:-.02em; font-weight:600; margin:0 0 8px; }
+  p { margin:0; color:var(--muted); font-size:15px; }
+  form { margin-top:32px; display:grid; gap:16px; }
+  label.f { display:grid; gap:8px; font-size:14px; color:var(--muted); }
+  input[type=password] { font:inherit; font-size:17px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; min-height:48px; width:100%; }
+  input[type=password]:focus-visible { outline:2px solid var(--soft); outline-offset:2px; border-color:transparent; }
+  .chk { display:flex; gap:10px; align-items:center; font-size:14px; color:var(--muted); min-height:44px; cursor:pointer; }
+  .chk input { width:18px; height:18px; accent-color:var(--accent); margin:0; }
+  .chk input:focus-visible { outline:2px solid var(--soft); outline-offset:3px; }
+  button { font:inherit; font-weight:600; font-size:16px; color:var(--accent-ink); background:var(--accent); border:0; border-radius:10px; min-height:48px; cursor:pointer; transition:transform .12s ease-out, opacity .12s; }
+  button:hover { opacity:.92; } button:active { transform:scale(.98); }
+  button:focus-visible { outline:2px solid var(--soft); outline-offset:3px; }
+  button[disabled] { opacity:.6; cursor:progress; }
+  .st { min-height:22px; font-size:14px; } .st.err { color:var(--err); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<main id="lock" class="lock">
+  <div class="card">
+    <svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><g transform="translate(0 -23)"><g fill="none" stroke="#8A5CFF" stroke-width="40" stroke-linecap="round"><path d="M176 300 Q150 390 104 400"/><path d="M228 312 Q222 400 186 440"/><path d="M284 312 Q290 400 326 440"/><path d="M336 300 Q362 390 408 400"/></g><path d="M144 320 Q144 108 256 108 Q368 108 368 320Z" fill="#8A5CFF"/><ellipse cx="214" cy="246" rx="26" ry="30" fill="#E3D9FF"/><circle cx="222" cy="248" r="14" fill="#0F0D13"/><rect x="180" y="210" width="68" height="12" fill="#8A5CFF"/><ellipse cx="298" cy="246" rx="26" ry="30" fill="#E3D9FF"/><circle cx="306" cy="248" r="14" fill="#0F0D13"/><rect x="264" y="210" width="68" height="12" fill="#8A5CFF"/></g></svg>
+    <h1>Acervo</h1>
+    <p>O conteúdo é decifrado só neste aparelho.</p>
+    <form id="f" autocomplete="off">
+      <label class="f">Senha
+        <input id="pwd" type="password" autocomplete="current-password" required autofocus>
+      </label>
+      <label class="chk"><input id="lembrar" type="checkbox"> Lembrar neste aparelho</label>
+      <button id="ok" type="submit">Entrar</button>
+      <p id="st" class="st" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</main>
+<script>
+(() => {
+  const K = 'acv_k', $ = (s) => document.getElementById(s);
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const tob64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u)));
+  const guarda = { get(t) { try { return t.getItem(K); } catch { return null; } }, set(t, v) { try { t.setItem(K, v); } catch {} }, del() { try { localStorage.removeItem(K); sessionStorage.removeItem(K); } catch {} } };
+  let pacote = null;
+  async function baixar() {
+    if (pacote) return pacote;
+    const r = await fetch('d.bin?v=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('rede');
+    return (pacote = await r.json());
+  }
+  async function chaveDaSenha(senha, p) {
+    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(p.salt), iterations: p.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+  }
+  async function abrir(chave, p) {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, chave, b64(p.ct));
+    const { css, js, dados } = JSON.parse(new TextDecoder().decode(pt));
+    window.ACERVO = { dados, sair() { guarda.del(); location.replace(location.pathname); } };
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    $('lock').remove();
+    const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); document.body.appendChild(s);
+  }
+  async function tentar(senha, lembrar) {
+    const st = $('st'), bt = $('ok');
+    st.textContent = 'Abrindo…'; st.className = 'st'; bt.disabled = true;
+    try {
+      const p = await baixar();
+      const chave = await chaveDaSenha(senha, p);
+      await abrir(chave, p);
+      const bruto = tob64(await crypto.subtle.exportKey('raw', chave));
+      guarda.set(sessionStorage, bruto); if (lembrar) guarda.set(localStorage, bruto);
+    } catch (e) {
+      st.textContent = e.message === 'rede' ? 'Não consegui baixar o conteúdo. Confira a conexão e tente de novo.' : 'Senha incorreta.';
+      st.className = 'st err'; bt.disabled = false; $('pwd').select(); $('pwd').focus();
+    }
+  }
+  $('f').addEventListener('submit', (e) => { e.preventDefault(); tentar($('pwd').value, $('lembrar').checked); });
+  const salva = guarda.get(sessionStorage) || guarda.get(localStorage);
+  if (salva) {
+    $('st').textContent = 'Abrindo…';
+    baixar().then(async (p) => abrir(await crypto.subtle.importKey('raw', b64(salva), 'AES-GCM', false, ['decrypt']), p))
+      .catch((e) => { if (e.message !== 'rede') guarda.del(); $('st').textContent = e.message === 'rede' ? 'Sem conexão para baixar o conteúdo.' : ''; $('pwd').focus(); });
+  }
+})();
+</script>
+</body>
+</html>
