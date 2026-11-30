@@ -43,7 +43,7 @@
     <p>O conteúdo é decifrado só neste aparelho.</p>
     <form id="f" autocomplete="off">
       <label class="f">Senha
-        <input id="pwd" type="password" autocomplete="current-password" required autofocus>
+        <input id="pwd" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
       </label>
       <label class="chk"><input id="lembrar" type="checkbox"> Lembrar neste aparelho</label>
       <button id="ok" type="submit">Entrar</button>
@@ -94,11 +94,11 @@
       }
       throw new Error('senha');
     } catch (e) {
-      st.textContent = e.message === 'rede' ? 'Não consegui baixar o conteúdo. Confira a conexão e tente de novo.' : 'Senha incorreta.';
+      st.textContent = e.message === 'rede' ? 'Não consegui baixar o conteúdo. Confira a conexão e tente de novo.' : 'Senha incorreta. Confira maiúsculas e minúsculas e tente de novo.';
       st.className = 'st err'; bt.disabled = false; $('pwd').select(); $('pwd').focus();
     }
   }
-  $('f').addEventListener('submit', (e) => { e.preventDefault(); tentar($('pwd').value, $('lembrar').checked); });
+  $('f').addEventListener('submit', (e) => { e.preventDefault(); tentar($('pwd').value.normalize('NFC').trim(), $('lembrar').checked); });
   const salva = guarda.get(sessionStorage) || guarda.get(localStorage);
   if (salva) {
     const [prefixo, k] = salva.includes(':') ? salva.split(':') : ['d', salva];
