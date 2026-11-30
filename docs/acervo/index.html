@@ -53,24 +53,27 @@
 </main>
 <script>
 (() => {
+  // Dois pacotes: d.bin (senha principal, tudo) e v.bin (senha de convidado, só a vitrine).
+  // A senha é testada em d.bin e, se não abrir, em v.bin; cada um tem sal próprio.
   const K = 'acv_k', $ = (s) => document.getElementById(s);
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const tob64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u)));
   const guarda = { get(t) { try { return t.getItem(K); } catch { return null; } }, set(t, v) { try { t.setItem(K, v); } catch {} }, del() { try { localStorage.removeItem(K); sessionStorage.removeItem(K); } catch {} } };
-  let pacote = null;
-  async function baixar() {
-    if (pacote) return pacote;
-    const r = await fetch('d.bin?v=' + Date.now(), { cache: 'no-store' });
+  const pacotes = {};
+  async function baixar(nome) {
+    if (nome in pacotes) return pacotes[nome];
+    let r;
+    try { r = await fetch(nome + '?v=' + Date.now(), { cache: 'no-store' }); } catch { throw new Error('rede'); }
+    if (r.status === 404 && nome === 'v.bin') return (pacotes[nome] = null);   // vitrine desligada
     if (!r.ok) throw new Error('rede');
-    return (pacote = await r.json());
+    return (pacotes[nome] = await r.json());
   }
   async function chaveDaSenha(senha, p) {
     const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(p.salt), iterations: p.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
   }
-  async function abrir(chave, p) {
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, chave, b64(p.ct));
-    const { css, js, dados } = JSON.parse(new TextDecoder().decode(pt));
+  const decifrar = async (chave, p) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, chave, b64(p.ct))));
+  function montar({ css, js, dados }) {
     window.ACERVO = { dados, sair() { guarda.del(); location.replace(location.pathname); } };
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     $('lock').remove();
@@ -80,11 +83,16 @@
     const st = $('st'), bt = $('ok');
     st.textContent = 'Abrindo…'; st.className = 'st'; bt.disabled = true;
     try {
-      const p = await baixar();
-      const chave = await chaveDaSenha(senha, p);
-      await abrir(chave, p);
-      const bruto = tob64(await crypto.subtle.exportKey('raw', chave));
-      guarda.set(sessionStorage, bruto); if (lembrar) guarda.set(localStorage, bruto);
+      for (const [prefixo, nome] of [['d', 'd.bin'], ['v', 'v.bin']]) {
+        const p = await baixar(nome); if (!p) continue;
+        const chave = await chaveDaSenha(senha, p);
+        let conteudo; try { conteudo = await decifrar(chave, p); } catch { continue; }
+        montar(conteudo);
+        const bruto = prefixo + ':' + tob64(await crypto.subtle.exportKey('raw', chave));
+        guarda.set(sessionStorage, bruto); if (lembrar) guarda.set(localStorage, bruto);
+        return;
+      }
+      throw new Error('senha');
     } catch (e) {
       st.textContent = e.message === 'rede' ? 'Não consegui baixar o conteúdo. Confira a conexão e tente de novo.' : 'Senha incorreta.';
       st.className = 'st err'; bt.disabled = false; $('pwd').select(); $('pwd').focus();
@@ -93,8 +101,9 @@
   $('f').addEventListener('submit', (e) => { e.preventDefault(); tentar($('pwd').value, $('lembrar').checked); });
   const salva = guarda.get(sessionStorage) || guarda.get(localStorage);
   if (salva) {
+    const [prefixo, k] = salva.includes(':') ? salva.split(':') : ['d', salva];
     $('st').textContent = 'Abrindo…';
-    baixar().then(async (p) => abrir(await crypto.subtle.importKey('raw', b64(salva), 'AES-GCM', false, ['decrypt']), p))
+    baixar(prefixo === 'v' ? 'v.bin' : 'd.bin').then(async (p) => { if (!p) throw new Error('senha'); montar(await decifrar(await crypto.subtle.importKey('raw', b64(k), 'AES-GCM', false, ['decrypt']), p)); })
       .catch((e) => { if (e.message !== 'rede') guarda.del(); $('st').textContent = e.message === 'rede' ? 'Sem conexão para baixar o conteúdo.' : ''; $('pwd').focus(); });
   }
 })();
