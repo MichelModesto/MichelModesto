@@ -126,7 +126,9 @@ function renderResumo(m, d) {
     ['Gastos fixos', brl(r.fixos), `${comReal} de ${m.fixos.length} com valor real`],
     r.aportes < 0
       ? ['Resgate', brl(-r.aportes), 'tirado dos investimentos · esporádico']
-      : ['Aportes', brl(r.aportes), r.variaveis ? `débito / Pix ${brl(r.variaveis)}` : 'investido no mês'],
+      : r.aportes_real != null && Math.abs(r.aportes_real - r.aportes) > 0.005
+        ? ['Aportes', brl(r.aportes_real), `aportado de fato · reservado ${brl(r.aportes)} no mês`]
+        : ['Aportes', brl(r.aportes), r.variaveis ? `débito / Pix ${brl(r.variaveis)}` : 'investido no mês'],
   ];
   // aporte negativo = resgate: dinheiro esporádico que entra no livre do mês
   const resg = Math.max(0, -r.aportes);
