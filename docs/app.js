@@ -119,7 +119,7 @@ function renderResumo(m, d) {
   const dias = s === 'Em curso' ? new Date(m.ano, m.mes, 0).getDate() - new Date().getDate() + 1 : 0;
   const uso = Math.min(100, gasto / Math.max(1, livre) * 100);
   const tiles = [
-    ['Entradas', brl(m.entradas), m.outras ? `líquido ${brl(m.liquido)} + outras ${brl(m.outras)}` : 'salário líquido'],
+    ['Entradas', brl(m.entradas), m.outras ? `líquido ${brl(m.liquido)} + ${m.outras_desc || 'outras'} ${brl(m.outras)}` : 'salário líquido'],
     ['Saídas', brl(r.saidas), `${pct(p)} da renda comprometida`],
     ['Sobra do mês', brl(r.sobra), `saldo após investir ${brl(r.saldo)}`, sign(r.sobra)],
     ['Dízimo', brl(r.dizimo), `${pct(d.pct_dizimo, 0)} do bruto de ${brl(m.bruto)}`],
