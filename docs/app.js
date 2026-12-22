@@ -16,7 +16,7 @@ const compact = v => Math.abs(v) >= 1000 ? (v / 1000).toLocaleString('pt-BR', { 
 const tile = (label, value, sub = '', cls = '') =>
   `<div class="tile"><div class="tile-label">${label}</div><div class="tile-value ${cls}">${value}</div>${sub ? `<div class="tile-sub">${sub}</div>` : ''}</div>`;
 
-const state = { layout: (() => { try { return localStorage.getItem('fin_layout') === '2' ? 2 : 1; } catch (e) { return 1; } })(), dados: null, mes: 0, tab: 'resumo', sub: 'cartao', vsub: 'resumo', cat: 'Todas', maps: [] };
+const state = { layout: (() => { try { return localStorage.getItem('fin_layout') === '2' ? 2 : 1; } catch (e) { return 1; } })(), dados: null, mes: 0, tab: 'resumo', sub: 'cartao', vsub: 'resumo', vcid: null, cat: 'Todas', maps: [] };
 const charts = [];
 
 /* ---------- criptografia (WebCrypto) ---------- */
@@ -504,23 +504,45 @@ function renderViagemRoteiro(v) {
   </section>`;
 }
 
-// roteiro dia a dia: cada dia fica na cidade onde dormimos (o último dia fica na última cidade); atividades vêm de Viagem!B65:H164
+// roteiro ("folha do dia"): uma cidade por vez; cada dia fica na cidade onde dormimos (o último dia fica na última cidade).
+// atividades vêm de Viagem!B65:H164; foto e busca de mapa são anexadas pelo build_site.py (financeiro/viagem/fotos.py)
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const maisDia = (iso, n) => { const x = new Date(iso + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const stCls = st => st === 'Comprado' ? 'good' : st === 'A comprar' ? 'warn' : '';
+const linkMapa = q => `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">Mapa</a>`;
+const credito = f => `Foto: ${esc(f.a || 'autor não informado')}${f.l ? `, ${esc(f.l)}` : ''}, <a href="${esc(f.p)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+function rtItem(i, cid) {
+  const f = i.foto, nome = i.atividade || i.txt;
+  const sites = String(i.onde || '').split('·').map(x => x.trim()).filter(Boolean);
+  const meta = [i.status ? `<span class="badge ${stCls(i.status)}">${esc(i.status)}</span>` : '', i.mapa ? linkMapa(i.mapa) : '', ...sites.map(x => sites.length > 1 ? linkSite(x) : linkSite(x).replace(/>[^<]*<\/a>$/, '>Site</a>'))].join('');
+  return `
+      <div class="rt-item${f ? '' : ' log'}">
+        <span class="rt-h">${esc(i.h || '')}</span>
+        <div class="rt-tx">
+          <span class="rt-nome">${esc(nome)}${i.cidade && i.cidade !== cid && !nome.includes(i.cidade) ? ` <span class="muted">(${esc(i.cidade)})</span>` : ''}</span>
+          ${i.obs ? `<span class="rt-obs">${esc(i.obs)}</span>` : ''}
+          ${meta ? `<span class="rt-meta">${meta}</span>` : ''}
+        </div>
+        ${f ? `<button class="rt-mini" type="button" aria-expanded="false" aria-label="Ver foto: ${esc(nome)}"><img src="${esc(f.t)}" alt="" width="72" height="72" loading="lazy" decoding="async"></button>
+        <figure class="rt-foto${f.v ? ' alta' : ''}" hidden><img data-src="${esc(f.g)}" alt="${esc(nome)}" decoding="async"><figcaption class="rt-cred">${credito(f)}</figcaption></figure>` : ''}
+      </div>`;
+}
 
 function renderViagemDias(v) {
   const dia = iso => String(iso || '').slice(0, 10);
   const cidades = v.roteiro.filter(c => c.checkin && c.checkout).sort((a, b) => a.checkin.localeCompare(b.checkin));
   if (!cidades.length) return '<section class="card"><p class="empty">Sem hospedagens com data.</p></section>';
   const voos = (v.voos || []).filter(f => f.data && !/NÃO vamos embarcar/i.test(f.obs || ''));
-  const grupos = [];
+  const hoje = new Date().toLocaleDateString('sv');
+  const dias = [];
   for (let d = dia(cidades[0].checkin), fim = dia(cidades.at(-1).checkout); d <= fim; d = maisDia(d, 1)) {
     const c = cidades.find(x => dia(x.checkin) <= d && d < dia(x.checkout)) || cidades.at(-1);
     const saiu = cidades.find(x => x !== c && dia(x.checkout) === d);
     const itens = [];
     if (saiu || dia(c.checkout) === d) itens.push({ h: fmtHora((saiu || c).checkout), txt: `Check-out${saiu ? ` em ${saiu.cidade}` : ''}` });
-    if (dia(c.checkin) === d) itens.push({ h: fmtHora(c.checkin), txt: `Check-in · ${c.hospedagem || ''}` });
+    if (dia(c.checkin) === d) itens.push({ h: fmtHora(c.checkin), txt: `Check-in · ${c.hospedagem || ''}`, mapa: c.endereco });
     voos.forEach(f => {
       const n = String(f.voo || '').split(' · ')[0];
       if (dia(f.data) === d) itens.push({ h: f.saida, txt: `Voo ${n} · ${f.de} → ${f.para}` });
@@ -529,28 +551,35 @@ function renderViagemDias(v) {
     const ativ = (v.programacao || []).filter(a => dia(a.data) === d);
     ativ.forEach(a => itens.push({ ...a, h: a.hora || '' }));
     itens.sort((a, b) => (a.h || '24:00').localeCompare(b.h || '24:00'));
-    const g = grupos.at(-1), item = { d, c, saiu, itens, n: ativ.length };
-    if (g && g.pais === c.pais) g.dias.push(item); else grupos.push({ pais: c.pais, dias: [item] });
+    dias.push({ d, c, saiu, itens, ativ });
   }
-  return grupos.map(g => {
-    const cids = [...new Set(g.dias.map(x => x.c.cidade))];
-    return `
-  <section class="card">
-    <h2>${esc(g.pais)} <small>${cids.map(esc).join(' · ')} · ${diaMes(g.dias[0].d)} a ${diaMes(g.dias.at(-1).d)}</small></h2>
-    <div class="list">${g.dias.map(x => `
-      <div class="trip">
-        <div class="trip-date ${x.n ? '' : 'todo'}"><b>${+x.d.slice(8, 10)}</b><span>${MESES_C[+x.d.slice(5, 7) - 1]}</span></div>
-        <div class="trip-main">
-          <span class="row-title">${SEM[new Date(x.d + 'T12:00').getDay()]} · ${x.saiu ? `${esc(x.saiu.cidade)} → ${esc(x.c.cidade)}` : esc(x.c.cidade)}</span>
-          ${x.itens.map(i => i.atividade ? `
-          <span class="ativ">${i.h ? `<b>${esc(i.h)}</b> ` : ''}${esc(i.atividade)}${i.cidade && i.cidade !== x.c.cidade ? ` <span class="muted">(${esc(i.cidade)})</span>` : ''}${i.status ? ` <span class="badge ${stCls(i.status)}">${esc(i.status)}</span>` : ''}</span>
-          ${i.obs ? `<span class="row-sub">${esc(i.obs)}</span>` : ''}${i.onde ? `<span class="row-sub">${linkSite(i.onde)}</span>` : ''}`
-          : `<span class="row-sub">${i.h ? `${esc(i.h)} · ` : ''}${esc(i.txt)}</span>`).join('')}
-          ${x.n ? '' : '<span class="row-sub">nada planejado ainda</span>'}
-        </div>
-      </div>`).join('')}</div>
-  </section>`;
-  }).join('');
+  const c = cidades.find(x => x.cidade === state.vcid) || (dias.find(x => x.d === hoje) || dias[0]).c;
+  const meus = dias.filter(x => x.c === c), todas = meus.flatMap(x => x.ativ);
+  const conta = (l, st) => l.filter(a => a.status === st).length;
+  const sub = `${esc(c.pais || '')} · ${diaMes(dia(c.checkin))} a ${diaMes(dia(c.checkout))} · ${plural(c.noites || meus.length - 1, 'noite', 'noites')}`;
+  return `
+  <div class="chips rt-cids">${cidades.map(x => `<button class="chip ${x === c ? 'active' : ''}" data-vcid="${esc(x.cidade)}">${esc(x.cidade)}</button>`).join('')}</div>
+  <section class="card rt-capa">
+    <div class="rt-capa-img${c.capa ? '' : ' sem'}">
+      ${c.capa ? `<img src="${esc(c.capa.g)}" alt="" width="1280" height="640" decoding="async">` : ''}
+      <div class="rt-capa-txt"><h3>${esc(c.cidade)}</h3><span>${sub}</span></div>
+    </div>
+    <div class="rt-capa-pe">
+      <div class="rt-bs"><span class="badge">${plural(todas.length, 'atividade', 'atividades')}</span>${conta(todas, 'A comprar') ? `<span class="badge warn">${conta(todas, 'A comprar')} a comprar</span>` : ''}${conta(todas, 'Comprado') ? `<span class="badge good">${plural(conta(todas, 'Comprado'), 'comprado', 'comprados')}</span>` : ''}</div>
+      ${c.hospedagem ? `<span class="rt-hosp">${esc(c.hospedagem)}</span>` : ''}
+      ${c.capa ? `<span class="rt-cred">${credito(c.capa)}</span>` : ''}
+    </div>
+  </section>
+  ${meus.map(x => { const ac = conta(x.ativ, 'A comprar'); return `
+  <section class="card rt-dia">
+    <div class="rt-dia-h">
+      <div class="trip-date ${x.ativ.length ? '' : 'todo'}"><b>${+x.d.slice(8, 10)}</b><span>${MESES_C[+x.d.slice(5, 7) - 1]}</span></div>
+      <div><b>${SEM[new Date(x.d + 'T12:00').getDay()]} · ${x.saiu ? `${esc(x.saiu.cidade)} → ${esc(c.cidade)}` : esc(c.cidade)}${x.d === hoje ? ' <span class="badge accent">Hoje</span>' : ''}</b>
+        <small>${x.ativ.length ? plural(x.ativ.length, 'atividade', 'atividades') : 'Nada planejado ainda'}${ac ? ` · <span class="w">${ac} a comprar</span>` : ''}</small></div>
+    </div>
+    <div class="rt-itens">${x.itens.map(i => rtItem(i, c.cidade)).join('')}</div>
+  </section>`; }).join('')}
+  <p class="rt-cred rt-pe">Fotos do Wikimedia Commons. Toque numa atividade para abrir a foto e ver o crédito.</p>`;
 }
 
 function renderViagemDocs(v) {
@@ -759,16 +788,32 @@ function afterRender(m, d) {
 
 /* ---------- eventos ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-tab],[data-mes],[data-sub],[data-vsub],[data-cat]');
+  const it = e.target.closest('.rt-item:not(.log)');   // roteiro: abre/fecha a atividade (observação inteira + foto grande)
+  if (it && !e.target.closest('a')) {
+    const ab = it.classList.toggle('open'), fig = it.querySelector('.rt-foto'), img = fig && fig.querySelector('img');
+    if (fig) { fig.hidden = !ab; it.querySelector('.rt-mini').setAttribute('aria-expanded', ab); if (ab && !img.src) img.src = img.dataset.src; }
+    return;
+  }
+  const t = e.target.closest('[data-tab],[data-mes],[data-sub],[data-vsub],[data-vcid],[data-cat]');
   if (!t || !state.dados) return;
   let toTop = false;
   if (t.dataset.tab) { state.tab = t.dataset.tab; toTop = true; }
   if (t.dataset.mes != null) { state.mes = +t.dataset.mes; state.cat = 'Todas'; renderMonths(); toTop = true; }
   if (t.dataset.sub) state.sub = t.dataset.sub;
   if (t.dataset.vsub) { state.vsub = t.dataset.vsub; toTop = true; }
+  if (t.dataset.vcid) state.vcid = t.dataset.vcid;
   if (t.dataset.cat) state.cat = t.dataset.cat;
   render(toTop);
 });
+
+// foto do roteiro que não carrega: some a miniatura (o texto ocupa a largura) ou a capa vira bloco liso
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (img.tagName !== 'IMG') return;
+  const it = img.closest('.rt-item'), capa = img.closest('.rt-capa-img');
+  if (it) it.querySelectorAll('.rt-mini, .rt-foto').forEach(x => x.remove());
+  else if (capa) { capa.classList.add('sem'); img.remove(); }
+}, true);
 
 if (window.Chart) Chart.defaults.font.family = 'Lexend, system-ui, sans-serif';
 init();
