@@ -101,7 +101,7 @@ Faculdade Impacta Tecnologia — São Paulo, Brasil · *Finalizado en 2024*
 
 ### Idiomas
 
-🇧🇷 Portugués — Nativo · 🇺🇸 Inglés — Básico, en desarrollo · 🇪🇸 Español — Básico
+🇧🇷 Portugués — Nativo · 🇺🇸 Inglés — Básico, estudiando con clases particulares · 🇪🇸 Español — Intermedio
 
 ---
 
