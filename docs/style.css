@@ -335,6 +335,30 @@ h1, h2, h3, .brand-title, .hero-value, .tile-value, .row-val, .bar-val, .total-r
 }
 
 /* Plano anual */
+.budget-compare {
+  container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 5%; margin-top: 16px;
+}
+.budget-case { position: relative; min-width: 0; }
+.budget-case + .budget-case::before {
+  content: ""; position: absolute; inset: 0 auto 0 -5.3%; width: 1px; background: var(--border);
+}
+.budget-case h3 { font-size: 15px; }
+.budget-case .hero-value { font-size: clamp(22px, 6cqi, 42px); overflow-wrap: anywhere; }
+.budget-case + .budget-case .pos { color: var(--text-2); }
+.ouro .budget-case .hero-value { color: inherit; }
+.ouro .budget-case .neg { color: #6a1610; }
+.ouro .budget-case + .budget-case::before { background: rgba(20, 17, 10, .2); }
+@container (max-width: 450px) {
+  .budget-case h3 { font-size: 13px; }
+  .budget-case .hero-sub, .budget-case .meter-label { font-size: 11px; }
+  .budget-case .hero-value { font-size: clamp(17px, 5.9cqi, 26px); }
+}
+@container (max-width: 285px) {
+  .budget-case { grid-column: 1 / -1; }
+  .budget-case + .budget-case::before { display: none; }
+  .budget-case .meter, .budget-case .meter-label { display: none; }
+}
 .plan-link {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   padding: 12px 0 0; margin-top: 12px; width: 100%; cursor: pointer;

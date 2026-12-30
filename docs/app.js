@@ -110,6 +110,33 @@ function render(toTop = false) {
 }
 
 /* --- Resumo --- */
+function compararMetas(m, plano, gasto, dias) {
+  const { saldo, reserva } = orcamentoPlano(m, plano);
+  const cenario = (titulo, valor, reservado) => {
+    const limite = valor + gasto;
+    const proporcao = limite > 0 ? gasto / limite : null;
+    const uso = proporcao == null ? (valor < 0 ? 100 : 0) : Math.max(0, Math.min(100, proporcao * 100));
+    const legenda = valor < 0 ? 'Acima do orçamento'
+      : proporcao == null ? 'Sem verba para gastos' : `${pct(proporcao, 0)} de ${brl(limite)} usados`;
+    return `<div class="budget-case">
+      <h3>${titulo}</h3>
+      <div class="hero-value num ${sign(valor)}">${brl(valor)}</div>
+      <div class="hero-sub">${reservado < 0 ? 'Resgate de' : 'Reserva de'} ${brl(Math.abs(reservado))}</div>
+      <div class="meter"><div class="meter-fill ${valor < 0 ? 'crit' : uso >= 90 ? 'warn' : ''}" style="width:${uso}%"></div></div>
+      <div class="meter-label">${legenda}</div>
+    </div>`;
+  };
+  const diferenca = reserva - m.resumo.aportes;
+  return `<div class="budget-compare">
+    ${cenario('Se seguir a meta', saldo, reserva)}
+    ${cenario('Sem a meta', m.resumo.saldo, m.resumo.aportes)}
+  </div>
+  <button class="plan-link" data-tab="metas">
+    ${diferenca > 0 ? `<span>A meta reserva mais ${brl(diferenca)}</span>` : ''}
+    <b>Ver metas ${dias ? `· ${dias} dias restantes` : ''} →</b>
+  </button>`;
+}
+
 function renderResumo(m, d) {
   const r = m.resumo, s = situacao(m), p = r.pct || 0;
   const cats = m.categorias.filter(c => c.total > 0).sort((a, b) => b.total - a.total);
@@ -117,6 +144,7 @@ function renderResumo(m, d) {
   const comReal = m.fixos.filter(f => f.real != null).length;
   // livre = o que sobra da renda para cartão e Pix depois de dízimo, fixos e aportes
   const livre = m.entradas - r.dizimo - r.fixos - r.aportes, gasto = r.cartao + r.variaveis, resta = livre - gasto;
+  const plano = d.plano?.ano === m.ano ? d.plano : null;
   const dias = s === 'Em curso' ? new Date(m.ano, m.mes, 0).getDate() - new Date().getDate() + 1 : 0;
   const uso = Math.min(100, gasto / Math.max(1, livre) * 100);
   // A reserva mínima do orçamento pode ocultar um resgate no saldo do mês.
@@ -126,7 +154,7 @@ function renderResumo(m, d) {
   const tiles = [
     ['Entradas', brl(m.entradas), m.outras ? `líquido ${brl(m.liquido)} + ${m.outras_desc || 'outras'} ${brl(m.outras)}` : 'salário líquido'],
     ['Saídas', brl(r.saidas), `${pct(p)} da renda comprometida`],
-    ['Sobra do mês', brl(r.sobra), `saldo após investir ${brl(r.saldo)}`, sign(r.sobra)],
+    ['Sobra do mês', brl(r.sobra), plano ? 'antes das reservas' : `saldo após investir ${brl(r.saldo)}`, sign(r.sobra)],
     ['Dízimo', brl(r.dizimo), `${pct(d.pct_dizimo, 0)} do bruto de ${brl(m.bruto)}`],
     ['Gastos fixos', brl(r.fixos), `${comReal} de ${m.fixos.length} com valor real`],
     r.aportes_real < 0 && r.aportes >= 0 && resgates > 0
@@ -151,8 +179,12 @@ function renderResumo(m, d) {
     </div>`;
   const rotulo = s === 'Em curso' ? 'Livre até o fim do mês' : s === 'Fechado' ? 'Sobrou livre no mês' : 'Livre previsto no mês';
   const usoTxt = `${pct(gasto / Math.max(1, livre), 0)} do livre do mês usado · restam ${brl(resta)} de ${brl(livre)}${dias ? ` · ${dias} dias até o fim do mês` : ''}`;
-  const plano = d.plano?.ano === m.ano
-    ? `<button class="plan-link" data-tab="metas">Após as metas de ${m.ano} <b>${brl(orcamentoPlano(m, d.plano).saldo)}</b> →</button>` : '';
+  const livreResumo = plano ? compararMetas(m, plano, gasto, dias) : `
+    <div class="hero-value num ${state.layout === 2 ? '' : sign(resta)}">${brl(resta)}</div>
+    ${esporadico}
+    ${state.layout === 2 ? `<div class="hero-sub">Sobra do mês <b>${brl(r.sobra)}</b> · ${s.toLowerCase()}</div>` : ''}
+    <div class="meter"><div class="meter-fill ${uso >= 100 ? 'crit' : uso >= 90 ? 'warn' : ''}" style="width:${uso}%"></div></div>
+    <div class="meter-label">${usoTxt}</div>`;
   const kpis = `<section class="kpis">${tiles.map(([l, v, sub, c]) => tile(l, v, esc(sub), c || '')).join('')}</section>`;
   const extrato = (q, cls) => `
   <section class="card ${cls}">
@@ -198,12 +230,7 @@ function renderResumo(m, d) {
     return `
   <section class="card ouro c4">
     <div class="hero-label">${rotulo}</div>
-    <div class="hero-value num">${brl(resta)}</div>
-    ${esporadico}
-    <div class="hero-sub">Sobra do mês <b>${brl(r.sobra)}</b> · ${s.toLowerCase()}</div>
-    <div class="meter"><div class="meter-fill" style="width:${uso}%"></div></div>
-    <div class="meter-label">${usoTxt}</div>
-    ${plano}
+    ${livreResumo}
   </section>
   <div class="c4">${cc}</div>
   <section class="card c4">
@@ -263,11 +290,7 @@ function renderResumo(m, d) {
   <div class="k8-col c7">
     <section class="card">
       <div class="hero-label">${rotulo} <span class="badge ${sitClass(s)}">${esc(m.rotulo)} · ${s}</span></div>
-      <div class="hero-value num ${sign(resta)}">${brl(resta)}</div>
-      ${esporadico}
-      <div class="meter"><div class="meter-fill ${uso >= 100 ? 'crit' : uso >= 90 ? 'warn' : ''}" style="width:${uso}%"></div></div>
-      <div class="meter-label">${usoTxt}</div>
-      ${plano}
+      ${livreResumo}
     </section>
     ${kpis}
   </div>
@@ -750,8 +773,9 @@ function orcamentoPlano(m, p) {
   // o mínimo da planilha. Usar a sobra evita reservar esse mínimo duas vezes.
   const carteira = Math.max(p.investir, m.resumo.aportes_real || 0);
   const viagens = m.mes >= p.inicio_viagens ? p.viagens : 0;
-  const saldo = Math.round((m.resumo.sobra - carteira - p.emergencia - viagens) * 100) / 100;
-  return { carteira, viagens, saldo };
+  const reserva = carteira + p.emergencia + viagens;
+  const saldo = Math.round((m.resumo.sobra - reserva) * 100) / 100;
+  return { carteira, viagens, saldo, reserva };
 }
 
 function mesDoPlano(m, p) {
