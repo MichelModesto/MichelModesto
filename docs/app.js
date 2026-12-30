@@ -118,17 +118,23 @@ function renderResumo(m, d) {
   const livre = m.entradas - r.dizimo - r.fixos - r.aportes, gasto = r.cartao + r.variaveis, resta = livre - gasto;
   const dias = s === 'Em curso' ? new Date(m.ano, m.mes, 0).getDate() - new Date().getDate() + 1 : 0;
   const uso = Math.min(100, gasto / Math.max(1, livre) * 100);
+  // A reserva mínima do orçamento pode ocultar um resgate no saldo do mês.
+  const resgates = d.investimentos.historico
+    .filter(h => h.data.slice(0, 7) === m.chave && h.aporte < 0)
+    .reduce((total, h) => total - h.aporte, 0);
   const tiles = [
     ['Entradas', brl(m.entradas), m.outras ? `líquido ${brl(m.liquido)} + ${m.outras_desc || 'outras'} ${brl(m.outras)}` : 'salário líquido'],
     ['Saídas', brl(r.saidas), `${pct(p)} da renda comprometida`],
     ['Sobra do mês', brl(r.sobra), `saldo após investir ${brl(r.saldo)}`, sign(r.sobra)],
     ['Dízimo', brl(r.dizimo), `${pct(d.pct_dizimo, 0)} do bruto de ${brl(m.bruto)}`],
     ['Gastos fixos', brl(r.fixos), `${comReal} de ${m.fixos.length} com valor real`],
-    r.aportes < 0
-      ? ['Resgate', brl(-r.aportes), 'tirado dos investimentos · esporádico']
-      : r.aportes_real != null && Math.abs(r.aportes_real - r.aportes) > 0.005
-        ? ['Aportes', brl(r.aportes_real), `aportado de fato · reservado ${brl(r.aportes)} no mês`]
-        : ['Aportes', brl(r.aportes), r.variaveis ? `débito / Pix ${brl(r.variaveis)}` : 'investido no mês'],
+    r.aportes_real < 0 && r.aportes >= 0 && resgates > 0
+      ? ['Resgates', brl(resgates), `Aportes de ${brl(resgates + r.aportes_real)} · retirada líquida de ${brl(-r.aportes_real)} · reserva de ${brl(r.aportes)}`]
+      : r.aportes < 0
+        ? ['Resgate', brl(-r.aportes), 'tirado dos investimentos · esporádico']
+        : r.aportes_real != null && Math.abs(r.aportes_real - r.aportes) > 0.005
+          ? ['Aportes', brl(r.aportes_real), `aportado de fato · reservado ${brl(r.aportes)} no mês`]
+          : ['Aportes', brl(r.aportes), r.variaveis ? `débito / Pix ${brl(r.variaveis)}` : 'investido no mês'],
   ];
   // aporte negativo = resgate: dinheiro esporádico que entra no livre do mês
   const resg = Math.max(0, -r.aportes);
@@ -356,6 +362,7 @@ function renderInvestir(m, d) {
   const inv = d.investimentos, car = d.carteira;
   const cls = car.classes.filter(c => c.saldo > 0 || c.ideal > 0);
   const ativos = [...car.ativos].sort((a, b) => b.saldo - a.saldo);
+  const vendas = car.vendas || [];
   const prov = [...car.proventos].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   return `
   <section class="card">
@@ -369,6 +376,21 @@ function renderInvestir(m, d) {
     ${tile('Proventos', brl(car.proventos_total), 'dividendos, JSCP e FIIs')}
     ${tile('Rentabilidade', pct(inv.rentabilidade, 2), 'rendimento ÷ (inicial + aportes)')}
   </section>
+  ${vendas.length ? `<section class="card">
+    <h2>Vendas de ${fmtDate(car.vendas_em)} <small>${brl(vendas.reduce((s, v) => s + v.bruto, 0))} brutos</small></h2>
+    <div class="list">${vendas.map(v => `
+      <div class="row">
+        <div class="row-main">
+          <span class="row-title">${esc(v.ativo)}</span>
+          <span class="row-sub">${num(v.qtd)} × ${brl(v.preco)} · custo médio ${brl(v.pm)}</span>
+        </div>
+        <div class="row-side">
+          <span class="row-val">${brl(v.bruto)}</span>
+          <span class="row-val small ${sign(v.resultado)}">${v.resultado > 0 ? '+' : ''}${brl(v.resultado)}</span>
+        </div>
+      </div>`).join('')}</div>
+    <p class="legend-note">Resultado das vendas antes de custos e impostos <b>${brl(vendas.reduce((s, v) => s + v.resultado, 0))}</b></p>
+  </section>` : ''}
   <section class="card"><h2>Patrimônio por mês</h2><div class="chart"><canvas id="ch-patri"></canvas></div></section>
   ${inv.historico.length >= 2 ? '<section class="card"><h2>Evolução semanal</h2><div class="chart"><canvas id="ch-hist"></canvas></div></section>' : ''}
   <section class="card">
