@@ -635,6 +635,8 @@ function renderViagemResumo(v) {
     </div>`;
   };
   const moedas = v.moedas.filter(x => x.valor);
+  const transporte = v.transporte || [];
+  const transporteTotal = transporte.reduce((s, t) => s + (t.casal || 0), 0);
   const trechos = [...(v.trechos || [])].sort((a, b) => (a.data || '').localeCompare(b.data || ''));
   const tAbertos = trechos.filter(t => t.status !== 'Comprado');
   const locomocao = trechos.reduce((s, t) => s + (t.valor || 0), 0);
@@ -683,6 +685,21 @@ function renderViagemResumo(v) {
         ${pula ? '<div class="row-side"><span class="badge warn">Não embarcar</span></div>' : ''}
       </div>`; }).join('')}</div>
     ${v.bagagem ? `<p class="legend-note">${esc(v.bagagem)}</p>` : ''}
+  </section>` : ''}
+  ${transporte.length ? `<section class="card">
+    <h2>Transporte nas cidades <small>estimativa para o casal</small></h2>
+    <div class="hero-value mid">${brl(transporteTotal)}</div>
+    <div class="hero-sub">${brl(transporteTotal / 2)} por pessoa</div>
+    <div class="list">${transporte.map(t => `
+      <div class="row">
+        <div class="row-main">
+          <span class="row-title">${esc(t.cidade)}</span>
+          <span class="row-sub">${esc(t.inclui || '')}</span>
+          ${t.tarifas ? `<span class="row-sub">${esc(t.tarifas)}</span>` : ''}
+        </div>
+        <div class="row-side"><span class="row-val">${brl(t.casal)}</span><span class="row-val small">${t.moeda === 'GBP' ? '£' : '€'} ${Number(t.valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+      </div>`).join('')}</div>
+    <p class="legend-note">Não entra no custo total: sai do câmbio da Wise, que já está somado.</p>
   </section>` : ''}
   <section class="card">
     <h2>Câmbio <small>Wise</small></h2>
