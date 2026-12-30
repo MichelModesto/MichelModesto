@@ -315,7 +315,7 @@ h1, h2, h3, .brand-title, .hero-value, .tile-value, .row-val, .bar-val, .total-r
   .app { max-width: 1280px; padding: 80px 28px 48px; }
   .topbar { position: fixed; top: 0; left: 0; right: 0; height: 62px; margin: 0; padding: 0 28px; border-bottom: 1px solid var(--line); background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 7; }
   .brand-title { font-size: 19px; } .brand-sub { font-size: 11px; }
-  .tabbar { top: 0; bottom: auto; left: 240px; right: 90px; height: 62px; justify-content: flex-start; align-items: center; gap: 4px; padding: 0; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 8; }
+  .tabbar { top: 0; bottom: auto; left: 240px; right: 186px; height: 62px; justify-content: flex-start; align-items: center; gap: 4px; padding: 0; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 8; }
   .tabbar button, .tabbar a { flex: 0 0 auto; max-width: none; flex-direction: row; gap: 8px; padding: 9px 13px; font-size: 14px; font-weight: 400; border-radius: 8px; color: var(--text-2); }
   .tabbar button svg, .tabbar a svg { width: 18px; height: 18px; }
   .tabbar button.active { background: var(--surface-2); color: var(--accent); font-weight: 500; }
@@ -328,6 +328,49 @@ h1, h2, h3, .brand-title, .hero-value, .tile-value, .row-val, .bar-val, .total-r
   .card { padding: 20px 22px; }
   .hero-value { font-size: 46px; }
   .k8-col { gap: 16px; }
+}
+
+@media (min-width: 900px) and (max-width: 1230px) {
+  .tabbar button, .tabbar a { flex: 1; flex-direction: column; gap: 3px; font-size: 11px; padding: 6px 2px; }
+}
+
+/* Plano anual */
+.plan-link {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 12px 0 0; margin-top: 12px; width: 100%; cursor: pointer;
+  border: 0; border-top: 1px solid var(--border); background: none;
+  color: var(--accent); font-size: 13px; text-align: left;
+}
+.plan-link b { margin-left: auto; font-weight: 500; }
+.ouro .plan-link { color: inherit; border-color: rgba(20,17,10,.2); }
+.plan-head { display: grid; gap: 22px; align-items: center; }
+.plan-head .hero-value { font-size: clamp(30px, 4vw, 42px); }
+.plan-breakdown { display: grid; gap: 14px; }
+.plan-breakdown > div { display: grid; gap: 4px; grid-template-columns: 1fr auto; align-items: baseline; }
+.plan-breakdown span, .plan-breakdown small { color: var(--text-2); font-size: 13px; }
+.plan-breakdown small { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.plan-breakdown i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; }
+.plan-breakdown strong, .plan-period strong, .plan-review strong { font-weight: 500; }
+.plan-head .cls-bar { height: 7px; }
+.plan-steps, .plan-month { align-self: stretch; }
+.plan-period { padding: 14px 0; border-top: 1px solid var(--line); }
+.plan-period > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 15px; }
+.plan-period strong { color: var(--accent); }
+.plan-period p, .plan-review .hero-sub { margin: 6px 0 0; line-height: 1.5; }
+.plan-review { background: var(--accent-soft); color: var(--accent); padding: 13px 15px; font-size: 14px; border-radius: 10px; }
+.plan-month h2 { align-items: center; flex-wrap: wrap; }
+.plan-month select { font: inherit; font-size: 14px; color: var(--accent); padding: 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
+.plan-month .stat-grid { grid-template-columns: 1fr auto; gap: 13px; font-size: 14px; margin: 20px 0; }
+.plan-month dt { color: var(--text-2); }
+.plan-month dd { font-weight: 400; }
+.plan-month .total-row { flex-wrap: wrap; gap: 6px; }
+@media (min-width: 700px) {
+  .plan-breakdown { grid-template-columns: repeat(3, 1fr); }
+  .plan-breakdown > div { grid-template-columns: 1fr; }
+  .plan-breakdown strong { font-size: 19px; }
+}
+@media (min-width: 1050px) {
+  .plan-head { grid-template-columns: 1fr 2.25fr; }
 }
 
 /* ----- troca de layout e layout 2 (mistura 5 + 8 + 9) ----- */

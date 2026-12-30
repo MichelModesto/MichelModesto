@@ -77,6 +77,7 @@ function start() {
   let idx = d.meses.findIndex(x => situacao(x) === 'Em curso');
   if (idx < 0) { idx = d.meses.map(situacao).lastIndexOf('Fechado'); if (idx < 0) idx = 0; }
   state.mes = idx;
+  if (location.hash === '#metas') state.tab = 'metas';
   $('#updated').textContent = `Atualizado em ${fmtDate(d.gerado_em.slice(0, 10))} às ${d.gerado_em.slice(11, 16)}`;
   $('#lock').classList.add('hidden');
   $('#app').classList.remove('hidden');
@@ -150,6 +151,8 @@ function renderResumo(m, d) {
     </div>`;
   const rotulo = s === 'Em curso' ? 'Livre até o fim do mês' : s === 'Fechado' ? 'Sobrou livre no mês' : 'Livre previsto no mês';
   const usoTxt = `${pct(gasto / Math.max(1, livre), 0)} do livre do mês usado · restam ${brl(resta)} de ${brl(livre)}${dias ? ` · ${dias} dias até o fim do mês` : ''}`;
+  const plano = d.plano?.ano === m.ano
+    ? `<button class="plan-link" data-tab="metas">Após as metas de ${m.ano} <b>${brl(orcamentoPlano(m, d.plano).saldo)}</b> →</button>` : '';
   const kpis = `<section class="kpis">${tiles.map(([l, v, sub, c]) => tile(l, v, esc(sub), c || '')).join('')}</section>`;
   const extrato = (q, cls) => `
   <section class="card ${cls}">
@@ -200,6 +203,7 @@ function renderResumo(m, d) {
     <div class="hero-sub">Sobra do mês <b>${brl(r.sobra)}</b> · ${s.toLowerCase()}</div>
     <div class="meter"><div class="meter-fill" style="width:${uso}%"></div></div>
     <div class="meter-label">${usoTxt}</div>
+    ${plano}
   </section>
   <div class="c4">${cc}</div>
   <section class="card c4">
@@ -263,6 +267,7 @@ function renderResumo(m, d) {
       ${esporadico}
       <div class="meter"><div class="meter-fill ${uso >= 100 ? 'crit' : uso >= 90 ? 'warn' : ''}" style="width:${uso}%"></div></div>
       <div class="meter-label">${usoTxt}</div>
+      ${plano}
     </section>
     ${kpis}
   </div>
@@ -740,9 +745,76 @@ function renderViagemResumo(v) {
 }
 
 /* --- Metas --- */
+function orcamentoPlano(m, p) {
+  // A sobra já desconta as despesas, inclusive parcelas. O saldo já descontaria
+  // o mínimo da planilha. Usar a sobra evita reservar esse mínimo duas vezes.
+  const carteira = Math.max(p.investir, m.resumo.aportes_real || 0);
+  const viagens = m.mes >= p.inicio_viagens ? p.viagens : 0;
+  const saldo = Math.round((m.resumo.sobra - carteira - p.emergencia - viagens) * 100) / 100;
+  return { carteira, viagens, saldo };
+}
+
+function mesDoPlano(m, p) {
+  const { carteira, viagens, saldo } = orcamentoPlano(m, p);
+  const itens = [
+    ['Entradas', m.entradas], ['Despesas previstas e lançadas', -m.resumo.saidas],
+    [carteira > p.investir ? 'Aporte registrado' : 'Investimentos', -carteira],
+    ['Porquinho', -p.emergencia],
+  ];
+  if (viagens) itens.push(['Próximas viagens', -viagens]);
+  return `<dl class="stat-grid">${itens.map(([k, v]) => `<dt>${k}</dt><dd>${brl(v)}</dd>`).join('')}</dl>
+    <div class="total-row"><span>${saldo < 0 ? 'Falta para o plano' : 'Sobra prevista'}</span><span class="${sign(saldo)}">${brl(Math.abs(saldo))}</span></div>
+    <p class="hero-sub">A projeção muda com os lançamentos. Desconte os gastos que ainda faltam antes de usar a sobra.</p>`;
+}
+
+function renderPlano(m, d) {
+  const p = d.plano;
+  const meses = d.meses.filter(x => x.ano === p.ano);
+  const selecionado = meses.find(x => x.chave === m.chave) || meses[0];
+  const base = p.investir + p.emergencia;
+  const alvoViagens = (13 - p.inicio_viagens) * p.viagens;
+  const metas = [
+    ['Investimentos', p.alvo_carteira, p.investir, 'o ano todo', 'var(--accent)'],
+    ['Porquinho de emergência', p.alvo_emergencia, p.emergencia, 'o ano todo', 'var(--good)'],
+    ['Próximas viagens', alvoViagens, p.viagens, 'a partir de maio', 'var(--k4)'],
+  ];
+  return `<section class="card plan-head num">
+    <div>
+      <div class="hero-label">Meta para dezembro de ${p.ano}</div>
+      <div class="hero-value">${brl(p.alvo_carteira + p.alvo_emergencia + alvoViagens)}</div>
+      <div class="hero-sub">Patrimônio desejado nas três reservas</div>
+    </div>
+    <div>
+      <div class="plan-breakdown">${metas.map(([nome, alvo, mensal, quando, cor]) => `
+        <div><span><i style="background:${cor}"></i>${nome}</span>
+          <strong>${brl(alvo)}</strong><small>${brl(mensal)}/mês ${quando}</small></div>`).join('')}</div>
+      <div class="cls-bar" aria-hidden="true">${metas.map(([,alvo,,,cor]) => `<i style="flex:${alvo};background:${cor}"></i>`).join('')}</div>
+    </div>
+  </section>
+  <section class="card plan-steps">
+    <h2>Quanto guardar por mês</h2>
+    ${[['Janeiro a abril', base, p.antes], ['Maio a dezembro', base + p.viagens, p.depois]].map(([periodo, total, nota]) => `
+      <div class="plan-period">
+        <div><span>${periodo}</span><strong>${brl(total)}</strong></div>
+        <p class="hero-sub">${esc(nota)}</p>
+      </div>`).join('')}
+    <div class="plan-review"><strong>Primeira revisão em ${fmtDate(p.revisao)}</strong>
+      <div class="hero-sub">Conferir o salário recebido, as despesas pendentes e quanto sobrou para a viagem.</div>
+    </div>
+  </section>
+  ${selecionado ? `<section class="card plan-month num">
+    <h2><label for="plan-month">Orçamento mensal</label>
+      <select id="plan-month">${meses.map(x => `<option value="${x.chave}" ${x === selecionado ? 'selected' : ''}>${esc(x.rotulo)}</option>`).join('')}</select>
+    </h2>
+    <div id="plan-balance" aria-live="polite">${mesDoPlano(selecionado, p)}</div>
+    <button class="mais" data-tab="resumo" data-mes="${d.meses.indexOf(selecionado)}">Ver resumo do mês →</button>
+  </section>` : ''}`;
+}
+
 function renderMetas(m, d) {
-  if (!d.metas.length) return '<section class="card"><p class="empty">Nenhuma meta cadastrada. Cadastre na aba Metas da planilha.</p></section>';
-  return d.metas.map(g => `
+  const plano = d.plano ? renderPlano(m, d) : '';
+  if (!d.metas.length) return plano || '<section class="card"><p class="empty">Nenhuma meta cadastrada. Cadastre na aba Metas da planilha.</p></section>';
+  return plano + d.metas.map(g => `
   <section class="card">
     <h2>${esc(g.meta)} <small>${g.prazo ? 'até ' + fmtDate(g.prazo) : ''}</small></h2>
     <div class="hero-value mid">${brl(g.guardado)} <span class="unit">de ${brl(g.alvo)}</span></div>
@@ -828,6 +900,17 @@ function afterRender(m, d) {
 }
 
 /* ---------- eventos ---------- */
+document.addEventListener('change', e => {
+  if (e.target.id !== 'plan-month') return;
+  const d = state.dados;
+  const idx = d.meses.findIndex(m => m.chave === e.target.value);
+  if (idx < 0) return;
+  state.mes = idx;
+  $('#plan-balance').innerHTML = mesDoPlano(d.meses[idx], d.plano);
+  $('.plan-month button').dataset.mes = idx;
+  renderMonths();
+});
+
 document.addEventListener('click', e => {
   const it = e.target.closest('.rt-item:not(.log)');   // roteiro: abre/fecha a atividade (observação inteira + foto grande)
   if (it && !e.target.closest('a')) {
